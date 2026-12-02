@@ -30,16 +30,20 @@ fun AboutPanel(vm: AppModel, onEnableLocation: () -> Unit) {
     val p = LocalPal.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("") }
-    var release by remember { mutableStateOf<Updater.Release?>(null) }
+    var release by remember { mutableStateOf(vm.latest) }
+    var status by remember {
+        mutableStateOf(
+            vm.latest?.let { if (it.versionCode > BuildConfig.VERSION_CODE) "Nova verzija ${it.name} (${it.size / 1_000_000} MB)." else "Imaš najnoviju verziju." }.orEmpty(),
+        )
+    }
     var busy by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Burin ${BuildConfig.VERSION_NAME}", style = Type.of(22.sp, FontWeight.Bold, p.ink), modifier = Modifier.padding(top = 16.dp))
-        Text("Vremenska prognoza kao novinski list: boja papira prati vrijeme.", style = Type.of(15.sp, color = p.ink2, lineHeight = 21.sp), modifier = Modifier.padding(top = 4.dp))
+        Text("Postavke", style = Type.of(22.sp, FontWeight.Bold, p.ink), modifier = Modifier.padding(top = 16.dp))
+        Text("Burin ${BuildConfig.VERSION_NAME}", style = Type.of(15.sp, color = p.ink2), modifier = Modifier.padding(top = 2.dp))
 
         Hairline(strong = true, modifier = Modifier.padding(top = 18.dp))
-        Text("Ažuriranja", style = Type.of(17.sp, FontWeight.SemiBold, p.ink), modifier = Modifier.padding(top = 10.dp))
+        Text("Ažuriranja", style = Type.of(17.sp, FontWeight.SemiBold, if (vm.updateAvailable) p.accent else p.ink), modifier = Modifier.padding(top = 10.dp))
         if (status.isNotEmpty()) Text(status, style = Type.of(14.sp, color = p.ink2, lineHeight = 20.sp), modifier = Modifier.padding(top = 4.dp))
         val r = release
         if (r == null || r.versionCode <= BuildConfig.VERSION_CODE) {
@@ -99,8 +103,9 @@ fun AboutPanel(vm: AppModel, onEnableLocation: () -> Unit) {
             style = Type.of(14.sp, color = p.ink2, lineHeight = 21.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
+        Text("Vremenska prognoza kao novinski list: boja papira prati vrijeme.", style = Type.of(14.sp, color = p.ink2, lineHeight = 20.sp), modifier = Modifier.padding(top = 12.dp))
         Text("Kod: github.com/divanguz-alt/burin · MIT licenca", style = Type.of(13.sp, color = p.ink2), modifier = Modifier.padding(top = 12.dp))
-        Link("Natrag na mjesta", modifier = Modifier.padding(top = 6.dp, bottom = 12.dp)) { vm.aboutOpen = false }
+        Link("Natrag", modifier = Modifier.padding(top = 6.dp, bottom = 12.dp)) { vm.aboutOpen = false }
     }
 }
 

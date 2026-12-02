@@ -108,7 +108,7 @@ fun PlacesPanel(vm: AppModel, onEnableLocation: () -> Unit) {
             style = Type.of(13.sp, color = p.ink2, lineHeight = 19.sp),
             modifier = Modifier.padding(top = 18.dp),
         )
-        Link("O aplikaciji i ažuriranja", color = p.ink2, modifier = Modifier.padding(bottom = 12.dp)) { vm.aboutOpen = true }
+        Link("Postavke i ažuriranja", color = p.ink2, modifier = Modifier.padding(bottom = 12.dp)) { vm.aboutOpen = true }
     }
 }
 

@@ -17,6 +17,8 @@ import hr.divanguz.burin.data.RainViewer
 import hr.divanguz.burin.data.Report
 import hr.divanguz.burin.data.Here
 import hr.divanguz.burin.data.Store
+import hr.divanguz.burin.data.Updater
+import hr.divanguz.burin.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,6 +42,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var tab by mutableStateOf(Tab.TODAY)
     var panelOpen by mutableStateOf(false)
     var aboutOpen by mutableStateOf(false)
+    /** The newest GitHub release, looked up once per start; null until known or when offline. */
+    var latest by mutableStateOf<Updater.Release?>(null)
+    val updateAvailable: Boolean get() = (latest?.versionCode ?: 0) > BuildConfig.VERSION_CODE
     var locating by mutableStateOf(false)
         private set
     var locationOn by mutableStateOf(store.useLocation)
@@ -82,6 +87,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         store.lastPlaceKey?.let { k -> places.indexOfFirst { it.key == k }.takeIf { it >= 0 }?.let { page = it } }
         if (places.isEmpty() && !locationOn) panelOpen = true
         refreshAll()
+        viewModelScope.launch { latest = runCatching { withContext(Dispatchers.IO) { Updater.latest() } }.getOrNull() }
     }
 
     fun hasLocationPermission(): Boolean =

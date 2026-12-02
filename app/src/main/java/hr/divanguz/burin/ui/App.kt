@@ -61,6 +61,9 @@ fun BurinApp(vm: AppModel, onEnableLocation: () -> Unit) {
                         if (vm.panelOpen && places.isEmpty()) return@Header
                         vm.panelOpen = !vm.panelOpen; vm.aboutOpen = false; vm.search("")
                     },
+                    settingsOpen = vm.aboutOpen,
+                    updateAvailable = vm.updateAvailable,
+                    onSettings = { vm.aboutOpen = !vm.aboutOpen; vm.panelOpen = false; vm.search("") },
                 )
                 DoubleRule()
                 Box(Modifier.weight(1f).fillMaxWidth()) {

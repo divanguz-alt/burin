@@ -42,7 +42,10 @@ import java.time.LocalDateTime
 
 /** Place name (a button that opens the place list) on the left, data time on the right. */
 @Composable
-fun Header(name: String, isHere: Boolean, open: Boolean, stamp: String, stale: Boolean, onToggle: () -> Unit) {
+fun Header(
+    name: String, isHere: Boolean, open: Boolean, stamp: String, stale: Boolean, onToggle: () -> Unit,
+    settingsOpen: Boolean, updateAvailable: Boolean, onSettings: () -> Unit,
+) {
     val p = LocalPal.current
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -66,7 +69,31 @@ fun Header(name: String, isHere: Boolean, open: Boolean, stamp: String, stale: B
                 drawPath(path, p.ink, style = Stroke(2 * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
-        Text(stamp, style = Type.of(13.sp, color = if (stale) p.accent else p.ink2), maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stamp, style = Type.of(13.sp, color = if (stale) p.accent else p.ink2), maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clickable(role = Role.Button, onClickLabel = if (settingsOpen) "Zatvori postavke" else "Otvori postavke", onClick = onSettings)
+                    .semantics { contentDescription = if (updateAvailable) "Postavke, ima nova verzija" else "Postavke" },
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                SlidersIcon(if (settingsOpen) p.ink else p.ink2, if (updateAvailable) p.accent else null, Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** Three sliders: the settings mark. [dot] marks a waiting update. */
+@Composable
+private fun SlidersIcon(color: androidx.compose.ui.graphics.Color, dot: androidx.compose.ui.graphics.Color?, modifier: Modifier) {
+    Canvas(modifier) {
+        val s = size.width / 20f
+        listOf(4f to 13f, 10f to 6f, 16f to 11f).forEach { (y, knob) ->
+            drawLine(color, Offset(2 * s, y * s), Offset(18 * s, y * s), strokeWidth = 1.6f * s, cap = StrokeCap.Round)
+            drawCircle(color, 2.4f * s, Offset(knob * s, y * s))
+        }
+        if (dot != null) drawCircle(dot, 3.2f * s, Offset(18 * s, 2.5f * s))
     }
 }
 
