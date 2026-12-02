@@ -135,7 +135,7 @@ fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -
         }
         Column(Modifier.padding(top = 12.dp)) {
             Hairline(strong = true, thickness = 2.dp)
-            FooterLine(report, onHealth)
+            HealthSignals(report, onHealth)
         }
         }
         }
@@ -182,27 +182,6 @@ private fun whenText(w: Warning): String = runCatching {
         else -> " od ${Words.DAYS_SHORT[on.dayOfWeek.value - 1]} ${on.hour} h"
     }
 }.getOrDefault("")
-
-@Composable
-private fun FooterLine(report: Report, onHealth: () -> Unit) {
-    val p = LocalPal.current
-    val air = report.air
-    val parts = buildList {
-        air?.pollen?.takeIf { it.isNotEmpty() }?.let { list ->
-            val worst = list.maxByOrNull { it.now ?: it.days.firstOrNull() ?: 0.0 }
-            add("Pelud " + Words.pollen(worst?.key.orEmpty(), worst?.now ?: worst?.days?.firstOrNull()))
-        }
-        air?.let { a -> Words.aqiPair(a.usAqi, a.aqi)?.let { add("$it, ${Words.aqiWord(a.usAqi, a.aqi)}") } }
-        val uv = report.forecast.days.firstOrNull()?.uvMax ?: air?.uv
-        uv?.let { add("UV ${it.roundToInt()}") }
-    }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(bottom = 4.dp).clickable(role = Role.Button, onClickLabel = "Zdravlje", onClick = onHealth),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(parts.joinToString(" · ").ifEmpty { "Pelud i zrak" }, style = Type.of(14.sp, color = p.ink2).copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
-    }
-}
 
 @Composable
 fun Empty(text: String) {

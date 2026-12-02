@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import hr.divanguz.burin.data.Report
 import hr.divanguz.burin.model.Kind
@@ -104,7 +105,7 @@ private fun TodayPager(vm: AppModel) {
         // Each page in its own weather's colours, so swiping shows the next place's paper coming in.
         PalProvider(Palettes.of(sceneOf(vm.reports[pl.key]))) {
             val p = LocalPal.current
-            Box(Modifier.fillMaxSize().background(p.paper)) {
+            Box(Modifier.fillMaxSize().clipToBounds().background(p.paper)) {
                 TodayPage(
                     report = vm.reports[pl.key],
                     loading = vm.loading[pl.key] == true,

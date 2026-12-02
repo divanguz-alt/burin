@@ -51,6 +51,7 @@ fun HealthPage(report: Report?) {
             }
         }
         Text(sentence.trim(), style = Type.of(18.sp, color = p.ink, lineHeight = 25.sp), modifier = Modifier.padding(top = 14.dp))
+        if (air != null) AqiBlock(air.usAqi, air.aqi, air.usAqiPeak, air.aqiPeak, air.aqiPeakTime)
 
         if (air != null && air.pollen.isNotEmpty()) {
             val days = listOf("danas") + (1..3).map { Words.DAYS_SHORT[now.toLocalDate().plusDays(it.toLong()).dayOfWeek.value - 1] }
@@ -88,14 +89,6 @@ fun HealthPage(report: Report?) {
                     }
                     Hairline()
                 }
-            }
-            Words.aqiPair(air.usAqiPeak, air.aqiPeak)?.let { pk ->
-                val at = air.aqiPeakTime?.let { runCatching { LocalDateTime.parse(it).hour }.getOrNull() }
-                Text(
-                    "Indeks kvalitete zraka: sada ${Words.aqiPair(air.usAqi, air.aqi) ?: "—"}, danas najviše $pk${at?.let { " oko $it h" }.orEmpty()} (${Words.aqiWord(air.usAqiPeak, air.aqiPeak)}). AQI je američka ljestvica (0–500), EU europska (0–100+).",
-                    style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp),
-                    modifier = Modifier.padding(top = 8.dp),
-                )
             }
         }
 
