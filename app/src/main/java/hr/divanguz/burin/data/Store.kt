@@ -17,6 +17,10 @@ data class Report(
     val forecast: Forecast,
     val air: Air? = null,
     val warnings: List<Warning> = emptyList(),
+    /** Where the forecast came from, as shown ("DHMZ (7h)", "Prosjek 3"). */
+    val source: String = "Open-Meteo",
+    /** [SourceChoice.key] it was fetched for. */
+    val sourceKey: String = "OPEN_METEO",
 )
 
 /** Favourites, the last known "here", and the reports cache. */
@@ -45,6 +49,20 @@ class Store(context: Context) {
         get() = prefs.getString("last_place", null)
         set(v) = prefs.edit().putString("last_place", v).apply()
 
+    /** Settings → Izvor prognoze. */
+    var source: SourceChoice
+        get() = SourceChoice(
+            single = Source.from(prefs.getString("source", null)),
+            average = prefs.getBoolean("source_average", false),
+            chosen = prefs.getStringSet("source_chosen", null)?.map { Source.from(it) }?.toSet()
+                ?: setOf(Source.OPEN_METEO, Source.MET_NO, Source.DHMZ),
+        )
+        set(v) = prefs.edit()
+            .putString("source", v.single.name)
+            .putBoolean("source_average", v.average)
+            .putStringSet("source_chosen", v.chosen.map { it.name }.toSet())
+            .apply()
+
     fun cached(place: Place): Report? = runCatching {
         json.decodeFromString(Report.serializer(), File(dir, place.key + ".json").readText())
     }.getOrNull()
@@ -67,14 +85,17 @@ class Store(context: Context) {
      * forecast must come; air quality and warnings are left out when they fail.
      */
     suspend fun report(place: Place, maxAgeMs: Long = 10 * 60_000L): Report = withContext(Dispatchers.IO) {
-        cached(place)?.takeIf { System.currentTimeMillis() - it.fetchedAt < maxAgeMs && it.place.name == place.name }?.let { return@withContext it }
+        val choice = source
+        cached(place)?.takeIf { System.currentTimeMillis() - it.fetchedAt < maxAgeMs && it.place.name == place.name && it.sourceKey == choice.key }
+            ?.let { return@withContext it }
         coroutineScope {
-            val forecast = async { OpenMeteo.fetch(place.lat, place.lon) }
+            val forecast = async { Sources.fetch(place, OpenMeteo.fetch(place.lat, place.lon), choice, File(app.cacheDir, "dhmz_7d.xml")) }
             val air = async { runCatching { AirQuality.fetch(place.lat, place.lon) }.getOrNull() }
             val warnings = async {
                 if (place.countryCode == "HR") runCatching { DhmzWarnings.forCounty(place.admin) }.getOrDefault(emptyList()) else emptyList()
             }
-            Report(place, System.currentTimeMillis(), forecast.await(), air.await(), warnings.await()).also { save(it) }
+            val f = forecast.await()
+            Report(place, System.currentTimeMillis(), f.forecast, air.await(), warnings.await(), f.label, choice.key).also { save(it) }
         }
     }
 }

@@ -14,13 +14,15 @@ Boje prate vrijeme (kiša, sunce, noć, snijeg, oblačno), a temperatura i kiša
 - **Zdravlje**: pelud po vrstama za 4 dana, sezona peludi, kvaliteta zraka (EU indeks, PM2.5, PM10, NO₂, O₃) i UV.
 - **Mjesta**: dodirni naziv mjesta za pretragu, zvjezdicom ga spremi u favorite, prelazi prstom između mjesta.
   "Ovdje" je mjesto gdje je telefon (približna lokacija, može se isključiti).
-- **Ažuriranja**: u aplikaciji (O aplikaciji) iz GitHub izdanja ovog repozitorija.
+- **Izvor prognoze**: jedan izvor ili prosjek odabranih (Postavke, ikonica gore desno); na glavnom ekranu piše koji.
+- **Ažuriranja**: u Postavkama, iz GitHub izdanja ovog repozitorija; ikonica dobije točkicu kad izađe nova verzija.
 
 ## Izvori podataka
 
 | Što | Izvor |
 | --- | --- |
 | Prognoza, 15-minutna kiša | [Open-Meteo](https://open-meteo.com) (CC BY 4.0) |
+| Prognoza po izboru (Postavke → Izvor prognoze) | Open-Meteo modeli DWD ICON, ECMWF, Météo-France; [MET Norway](https://api.met.no) (CC BY 4.0); [DHMZ](https://meteo.hr) postaje i 7-dnevna prognoza; ili prosjek odabranih |
 | Zrak, pelud, UV | Open-Meteo Air Quality, Copernicus CAMS |
 | Pretraga mjesta | Open-Meteo Geocoding (GeoNames) |
 | Upozorenja | [DHMZ](https://meteo.hr) CAP feed (MeteoAlarm) |

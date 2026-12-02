@@ -144,7 +144,8 @@ fun RadarPage(place: Place, report: Report?, frames: List<RadarFrame>, failed: B
             }
         }
         Text(
-            "Prošlost je radarska snimka, budućnost je model (Open-Meteo, 15-minutni koraci).",
+            if (f.quarters.size >= 8) "Prošlost je radarska snimka, budućnost je model (Open-Meteo, 15-minutni koraci)."
+            else "Prošlost je radarska snimka, budućnost je prognoza po satima (${report?.source}).",
             style = Type.of(12.sp, color = p.ink2, lineHeight = 17.sp),
             modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
         )

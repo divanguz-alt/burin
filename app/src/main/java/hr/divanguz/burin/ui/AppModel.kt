@@ -17,6 +17,7 @@ import hr.divanguz.burin.data.RainViewer
 import hr.divanguz.burin.data.Report
 import hr.divanguz.burin.data.Here
 import hr.divanguz.burin.data.Store
+import hr.divanguz.burin.data.SourceChoice
 import hr.divanguz.burin.data.Updater
 import hr.divanguz.burin.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -176,6 +177,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { errors[key] = "Prognoza nije stigla" }
             loading[key] = false
         }
+    }
+
+    var source by mutableStateOf(store.source)
+        private set
+
+    /** A new forecast source: saved, and every place fetched again. */
+    fun chooseSource(choice: SourceChoice) {
+        if (choice.average && choice.chosen.isEmpty()) return
+        source = choice
+        store.source = choice
+        refreshAll(force = true)
     }
 
     fun refreshAll(force: Boolean = false) {

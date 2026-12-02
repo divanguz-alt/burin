@@ -66,14 +66,14 @@ object OpenMeteo {
         "precipitation_probability_max", "sunrise", "sunset", "uv_index_max", "wind_speed_10m_max",
     ).joinToString(",")
 
-    fun url(lat: Double, lon: Double): String = String.format(
+    fun url(lat: Double, lon: Double, model: String? = null): String = String.format(
         Locale.US,
         "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=%s&hourly=%s&daily=%s" +
             "&minutely_15=precipitation&forecast_days=10&forecast_minutely_15=52&timezone=auto&wind_speed_unit=kmh",
         lat, lon, CURRENT, HOURLY, DAILY,
-    )
+    ) + (model?.let { "&models=$it" } ?: "")
 
-    fun fetch(lat: Double, lon: Double): Forecast = parse(Http.get(url(lat, lon)))
+    fun fetch(lat: Double, lon: Double, model: String? = null): Forecast = parse(Http.get(url(lat, lon, model)))
 
     fun parse(body: String): Forecast {
         val root = Http.json.parseToJsonElement(body) as JsonObject

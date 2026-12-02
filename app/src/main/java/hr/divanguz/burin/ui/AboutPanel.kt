@@ -1,6 +1,24 @@
 package hr.divanguz.burin.ui
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import hr.divanguz.burin.data.Source
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -41,6 +59,8 @@ fun AboutPanel(vm: AppModel, onEnableLocation: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("Postavke", style = Type.of(22.sp, FontWeight.Bold, p.ink), modifier = Modifier.padding(top = 16.dp))
         Text("Burin ${BuildConfig.VERSION_NAME}", style = Type.of(15.sp, color = p.ink2), modifier = Modifier.padding(top = 2.dp))
+
+        SourceSection(vm)
 
         Hairline(strong = true, modifier = Modifier.padding(top = 18.dp))
         Text("Ažuriranja", style = Type.of(17.sp, FontWeight.SemiBold, if (vm.updateAvailable) p.accent else p.ink), modifier = Modifier.padding(top = 10.dp))
@@ -106,6 +126,61 @@ fun AboutPanel(vm: AppModel, onEnableLocation: () -> Unit) {
         Text("Vremenska prognoza kao novinski list: boja papira prati vrijeme.", style = Type.of(14.sp, color = p.ink2, lineHeight = 20.sp), modifier = Modifier.padding(top = 12.dp))
         Text("Kod: github.com/divanguz-alt/burin · MIT licenca", style = Type.of(13.sp, color = p.ink2), modifier = Modifier.padding(top = 12.dp))
         Link("Natrag", modifier = Modifier.padding(top = 6.dp, bottom = 12.dp)) { vm.aboutOpen = false }
+    }
+}
+
+/** Settings → Izvor prognoze: one source, or the average of the ticked ones. */
+@Composable
+private fun SourceSection(vm: AppModel) {
+    val p = LocalPal.current
+    val choice = vm.source
+    Hairline(strong = true, modifier = Modifier.padding(top = 18.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Izvor prognoze", style = Type.of(17.sp, FontWeight.SemiBold, p.ink))
+        Row(Modifier.semantics { contentDescription = "Način" }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            listOf(false to "jedan", true to "prosjek").forEach { (avg, label) ->
+                val on = choice.average == avg
+                Box(
+                    Modifier.heightIn(min = 44.dp).clickable(role = Role.Tab) { vm.chooseSource(choice.copy(average = avg)) }.semantics { selected = on },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, style = Type.of(15.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.ink else p.ink2).copy(textDecoration = if (on) TextDecoration.Underline else null))
+                }
+            }
+        }
+    }
+    Text(
+        if (choice.average) "Temperature i kiša su prosjek označenih, nebo ono što kaže većina. DHMZ-ova izmjerena temperatura ostaje kakva jest."
+        else "Vjetar, izlazak sunca, UV i zrak uvijek su s Open-Meteo.",
+        style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp),
+    )
+    Source.entries.forEach { s ->
+        val on = if (choice.average) s in choice.chosen else choice.single == s
+        Column {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .clickable(role = if (choice.average) Role.Checkbox else Role.RadioButton) {
+                        vm.chooseSource(
+                            if (choice.average) choice.copy(chosen = if (on) choice.chosen - s else choice.chosen + s)
+                            else choice.copy(single = s),
+                        )
+                    }
+                    .semantics { selected = on },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A filled square is chosen: the same mark the warnings use.
+                Box(
+                    Modifier.size(12.dp)
+                        .then(if (on) Modifier.background(p.ink) else Modifier.border(1.5.dp, p.ink2)),
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Text(s.label, style = Type.of(16.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, p.ink))
+                    Text(s.note, style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp))
+                }
+            }
+            Hairline()
+        }
     }
 }
 

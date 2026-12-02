@@ -73,7 +73,8 @@ fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -
                         else append("noćas ").append(Words.deg(f.hours.take(12).minOf { it.temp }))
                         append('\n')
                     }
-                    append("vjetar ").append(c.wind.roundToInt()).append(" km/h ").append(Words.windFrom(c.windDir))
+                    append("vjetar ").append(c.wind.roundToInt()).append(" km/h ").append(Words.windFrom(c.windDir)).append('\n')
+                    append("izvor ").append(report.source)
                 }
                 Text(stats, style = Type.of(13.sp, color = p.ink2, lineHeight = 21.sp), modifier = Modifier.weight(1f))
                 BigIcon(kind, c.isDay, Words.sky(c.code, c.isDay))
