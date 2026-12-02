@@ -10,7 +10,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import hr.divanguz.burin.ui.LocalMotion
+import hr.divanguz.burin.ui.motionOn
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -22,9 +26,11 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: AppModel by viewModels()
+    private val motion = mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        motion.value = motionOn(this)
         enableEdgeToEdge()
         setContent {
             val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -46,11 +52,12 @@ class MainActivity : ComponentActivity() {
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            BurinApp(vm, enableLocation)
+            CompositionLocalProvider(LocalMotion provides motion.value) { BurinApp(vm, enableLocation) }
         }
         // Back in the app after a while: refresh what's stale and look where we are again.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                motion.value = motionOn(this@MainActivity)
                 vm.refreshAll()
                 if (vm.locationOn && vm.hasLocationPermission() && !vm.locating) vm.onLocationPermission(true)
             }

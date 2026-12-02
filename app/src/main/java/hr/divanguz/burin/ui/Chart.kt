@@ -3,7 +3,14 @@ package hr.divanguz.burin.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -30,7 +37,15 @@ import kotlin.math.roundToInt
 fun DayChart(temps: List<Double>, rain: List<Double>, startHour: Int, label: String, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     val tm = rememberTextMeasurer()
+    // New numbers draw themselves in: the line from now to the right, then the labels and the rain bars.
+    val motion = LocalMotion.current
+    val drawIn = remember(temps, rain) { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(drawIn) { if (motion) drawIn.animateTo(1f, tween(1600, easing = LinearEasing)) }
+    val t = loopSeconds(2.4f)
     Canvas(modifier.fillMaxWidth().height(226.dp).semantics { contentDescription = label }) {
+        val k = drawIn.value
+        val lineK = easeOut(clamp01(k / 0.55f))
+        val labelA = clamp01((k - 0.45f) / 0.2f)
         val w = size.width
         val d = density
         val n = (temps.size - 1).coerceAtLeast(1)
@@ -41,10 +56,22 @@ fun DayChart(temps: List<Double>, rain: List<Double>, startHour: Int, label: Str
         val line = Path()
         temps.forEachIndexed { i, t -> if (i == 0) line.moveTo(0f, ty(t)) else line.lineTo(i * step, ty(t)) }
         val area = Path().apply { addPath(line); lineTo(w, 128 * d); lineTo(0f, 128 * d); close() }
-        drawPath(area, p.area)
-        drawPath(line, p.ink, style = Stroke(2 * d, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(p.accent, 4.5f * d, Offset(4 * d, ty(temps[0])))
-        val style = Type.of(12.sp, color = p.ink)
+        clipRect(right = w * lineK + 4 * d) { drawPath(area, p.area, alpha = lineK) }
+        if (lineK >= 1f) drawPath(line, p.ink, style = Stroke(2 * d, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        else {
+            val pm = PathMeasure().apply { setPath(line, false) }
+            val part = Path()
+            pm.getSegment(0f, pm.length * lineK, part, true)
+            drawPath(part, p.ink, style = Stroke(2 * d, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        // "Now" pulses: a ring that grows and fades every 2.4 s.
+        val now = Offset(4 * d, ty(temps[0]))
+        if (motion) {
+            val c = (t.value % 2.4f) / 2.4f
+            drawCircle(p.accent.copy(alpha = 0.55f * (1f - c)), 4f * d * (1f + 2.2f * c), now)
+        }
+        drawCircle(p.accent, 4.5f * d, now)
+        val style = Type.of(12.sp, color = p.ink.copy(alpha = p.ink.alpha * labelA))
         for (i in listOf(0, 3, 6, 9, 12).filter { it <= n }) {
             val txt = Words.deg(temps[i])
             val m = tm.measure(txt, style)
@@ -57,17 +84,18 @@ fun DayChart(temps: List<Double>, rain: List<Double>, startHour: Int, label: Str
         val mmMax = maxOf(3.0, rain.maxOrNull() ?: 0.0)
         val base = 198 * d
         rain.forEachIndexed { i, v ->
-            val h = if (v < 0.05) 2 * d else (maxOf(4.0, v / mmMax * 52) * d).toFloat()
+            val grow = backOut(clamp01((k - 0.35f - i * 0.03f) / 0.3f)).coerceAtLeast(0f)
+            val h = (if (v < 0.05) 2 * d else (maxOf(4.0, v / mmMax * 52) * d).toFloat()) * grow
             drawRect(p.rain, Offset(i * step + step * 0.2f, base - h), Size(step * 0.6f, h))
         }
         val peak = rain.indices.maxByOrNull { rain[it] }
         val dry = (rain.maxOrNull() ?: 0.0) < 0.05
         if (!dry && peak != null) {
             val h = (maxOf(4.0, rain[peak] / mmMax * 52) * d).toFloat()
-            val m = tm.measure(Words.mm(rain[peak]), Type.of(11.sp, color = p.rain))
+            val m = tm.measure(Words.mm(rain[peak]), Type.of(11.sp, color = p.rain.copy(alpha = labelA)))
             drawText(m, topLeft = Offset((peak * step + step * 0.5f - m.size.width / 2f).coerceIn(0f, w - m.size.width), base - h - 5 * d - m.size.height))
         } else {
-            val m = tm.measure("bez kiše idućih 12 sati", Type.of(13.sp, color = p.ink2))
+            val m = tm.measure("bez kiše idućih 12 sati", Type.of(13.sp, color = p.ink2.copy(alpha = labelA)))
             drawText(m, topLeft = Offset((w - m.size.width) / 2f, 178 * d - m.size.height * 0.8f))
         }
         drawLine(p.ink, Offset(0f, base + 0.5f * d), Offset(w, base + 0.5f * d), 1 * d)

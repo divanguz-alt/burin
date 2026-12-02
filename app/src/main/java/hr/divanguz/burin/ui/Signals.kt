@@ -20,7 +20,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,28 +89,49 @@ object Signal {
     )
 }
 
-/** Three lamps stacked like a traffic light; the one for [level] is lit (red on top), none for -1. */
+/**
+ * Three lamps stacked like a traffic light; the one for [level] is lit (red on top), none for -1.
+ * When a new level arrives the lamps light up from the bottom until they reach it, after [delayMs].
+ * With [breathe], a red lamp glows softly for as long as it is lit.
+ */
 @Composable
-fun TrafficLight(level: Int, modifier: Modifier = Modifier, lamp: androidx.compose.ui.unit.Dp = 10.dp) {
+fun TrafficLight(level: Int, modifier: Modifier = Modifier, lamp: androidx.compose.ui.unit.Dp = 10.dp, delayMs: Long = 0, breathe: Boolean = false) {
     val p = LocalPal.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(lamp / 3)) {
-        for (l in 2 downTo 0) {
-            val on = l == level
-            Box(
-                Modifier.size(lamp)
-                    .background(if (on) Signal.color(l) else p.rule, CircleShape)
-                    .border(1.dp, if (on) p.ink.copy(alpha = 0.55f) else Color.Transparent, CircleShape),
-            )
+    val motion = LocalMotion.current
+    val step = remember(level) { Animatable(if (motion && level >= 0) -1f else level.toFloat()) }
+    LaunchedEffect(step) {
+        if (motion && level >= 0) { delay(delayMs); step.animateTo(level.toFloat(), tween(240 * (level + 1), easing = LinearEasing)) }
+    }
+    val glow = if (breathe && level == 2) loopSeconds(2.4f) else null
+    val gap = lamp / 3
+    Canvas(modifier.size(lamp, lamp * 3 + gap * 2)) {
+        val r = lamp.toPx() / 2
+        val g = gap.toPx()
+        val s = step.value
+        for (l in 0..2) {
+            val c = Offset(r, size.height - r - l * (2 * r + g))
+            val on = when {
+                level < 0 -> 0f
+                l == level -> clamp01(s - l + 1f)
+                l < level -> clamp01(1f - abs(s - l))
+                else -> 0f
+            }
+            if (glow != null && l == level && on >= 1f) {
+                val k = 0.5f - 0.5f * cos(2 * PI * glow.value / 2.4f).toFloat()
+                drawCircle(Signal.color(l).copy(alpha = 0.25f + 0.35f * k), r * (1f + 0.7f * k), c)
+            }
+            drawCircle(lerp(p.rule, Signal.color(l), on), r, c)
+            if (on > 0f) drawCircle(p.ink.copy(alpha = 0.55f * on), r - 0.5.dp.toPx(), c, style = Stroke(1.dp.toPx()))
         }
     }
 }
 
 /** One column of the Today page's health row: lamp, label, big value, word and a small note. */
 @Composable
-private fun SignalTile(label: String, value: String, word: String, note: String, level: Int, modifier: Modifier) {
+private fun SignalTile(label: String, value: String, word: String, note: String, level: Int, modifier: Modifier, delayMs: Long = 0) {
     val p = LocalPal.current
     Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
-        TrafficLight(level, Modifier.padding(top = 4.dp))
+        TrafficLight(level, Modifier.padding(top = 4.dp), delayMs = delayMs)
         Spacer(Modifier.width(10.dp))
         Column {
             Text(label, style = Type.of(12.sp, color = p.ink2))
@@ -130,11 +164,11 @@ fun HealthSignals(report: Report, euFirst: Boolean, onHealth: () -> Unit) {
             val worst = pollen.maxBy { it.now ?: it.days.firstOrNull() ?: 0.0 }
             val v = worst.now ?: worst.days.firstOrNull()
             val word = Words.pollen(worst.key, v)
-            SignalTile("Pelud", word, if (word == "nema") "u zraku" else Words.pollenName(worst.key).lowercase(), if (word == "nema") "" else "${v?.roundToInt()} /m³", Signal.pollen(word), Modifier.weight(1f))
+            SignalTile("Pelud", word, if (word == "nema") "u zraku" else Words.pollenName(worst.key).lowercase(), if (word == "nema") "" else "${v?.roundToInt()} /m³", Signal.pollen(word), Modifier.weight(1f), delayMs = 200)
         } else SignalTile("Pelud", "—", "samo Europa", "", -1, Modifier.weight(1f))
 
         val uv = report.forecast.days.firstOrNull()?.uvMax ?: air?.uv
-        if (uv != null) SignalTile("UV danas", "${uv.roundToInt()}", Words.uv(uv), "najviše", Signal.uv(uv), Modifier.weight(0.85f))
+        if (uv != null) SignalTile("UV danas", "${uv.roundToInt()}", Words.uv(uv), "najviše", Signal.uv(uv), Modifier.weight(0.85f), delayMs = 400)
         else SignalTile("UV", "—", "", "", -1, Modifier.weight(0.85f))
     }
 }
@@ -156,14 +190,18 @@ fun AqiBlock(us: Int?, eu: Int?, peakUs: Int?, peakEu: Int?, peakTime: String?, 
     val showEu = (euFirst && eu != null) || us == null
     val main = if (showEu) euIndex(eu!!) else usIndex(us!!)
     val other = if (showEu) us?.let { usIndex(it) } else eu?.let { euIndex(it) }
+    // The number counts up and the marker slides along the scale to it, each time the index changes.
+    val motion = LocalMotion.current
+    val count = remember(main.value, showEu) { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(count) { if (motion) count.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
     Column(Modifier.padding(top = 16.dp).animateContentSize()) {
         Hairline(strong = true, thickness = 2.dp)
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrafficLight(main.level, lamp = 16.dp)
+            TrafficLight(main.level, lamp = 16.dp, breathe = true)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("Kvaliteta zraka, " + main.name, style = Type.of(13.sp, color = p.ink2))
-                Text("${main.value}", style = Type.of(64.sp, FontWeight.Light, p.ink, lineHeight = 66.sp))
+                CountUp(main.value, count, Type.of(64.sp, FontWeight.Light, p.ink, lineHeight = 66.sp))
                 Text(main.word.replaceFirstChar { it.uppercase() }, style = Type.of(17.sp, FontWeight.SemiBold, p.ink))
             }
             if (other != null) {
@@ -179,7 +217,7 @@ fun AqiBlock(us: Int?, eu: Int?, peakUs: Int?, peakEu: Int?, peakTime: String?, 
                 }
             }
         }
-        AqiScale(main, Modifier.padding(top = 14.dp))
+        AqiScale(main, count, Modifier.padding(top = 14.dp))
         val at = peakTime?.let { runCatching { LocalDateTime.parse(it).hour }.getOrNull() }
         val peak = if (showEu) peakEu?.let { "EU $it" + (peakUs?.let { u -> " (AQI $u)" } ?: "") } else Words.aqiPair(peakUs, peakEu)
         Text(
@@ -194,9 +232,15 @@ fun AqiBlock(us: Int?, eu: Int?, peakUs: Int?, peakEu: Int?, peakTime: String?, 
     }
 }
 
+/** [value] shown as it counts up with [k]; only this text redraws while counting. */
+@Composable
+private fun CountUp(value: Int, k: Animatable<Float, *>, style: androidx.compose.ui.text.TextStyle) {
+    Text("${(value * k.value).roundToInt()}", style = style, modifier = Modifier.clearAndSetSemantics { contentDescription = "$value" })
+}
+
 /** An index's bands as equal blocks, with a marker over the value. */
 @Composable
-private fun AqiScale(index: Index, modifier: Modifier = Modifier) {
+private fun AqiScale(index: Index, k: Animatable<Float, *>, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     val bands = index.bands
     var lower = 0
@@ -209,7 +253,7 @@ private fun AqiScale(index: Index, modifier: Modifier = Modifier) {
         val w = maxWidth
         Column {
             Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-                val x = size.width * pos.coerceIn(0f, 1f)
+                val x = size.width * pos.coerceIn(0f, 1f) * k.value
                 drawPath(Path().apply { moveTo(x - 6.dp.toPx(), 0f); lineTo(x + 6.dp.toPx(), 0f); lineTo(x, size.height); close() }, p.ink)
             }
             Spacer(Modifier.height(3.dp))

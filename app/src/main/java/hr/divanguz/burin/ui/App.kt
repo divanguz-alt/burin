@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
+import kotlin.math.floor
 import hr.divanguz.burin.data.Report
 import hr.divanguz.burin.model.Kind
 import hr.divanguz.burin.model.Palettes
@@ -42,7 +43,16 @@ fun BurinApp(vm: AppModel, onEnableLocation: () -> Unit) {
     }
     LaunchedEffect(vm.tab) { if (vm.tab == Tab.RADAR) vm.loadRadar() }
 
-    PalProvider(Palettes.of(sceneOf(report))) {
+    // While swiping between places the header and nav colours move with the finger, page by page.
+    val onPager = !vm.aboutOpen && !vm.panelOpen && place != null && vm.tab == Tab.TODAY
+    val pos = vm.swipePos
+    val chrome = if (onPager && vm.swiping && places.size > 1) {
+        val a = floor(pos).toInt().coerceIn(0, places.size - 1)
+        val b = (a + 1).coerceAtMost(places.size - 1)
+        fun pal(i: Int) = Palettes.of(sceneOf(vm.reports[places[i].key])).toPal()
+        pal(a).mix(pal(b), (pos - a).coerceIn(0f, 1f))
+    } else Palettes.of(sceneOf(report)).toPal()
+    PalProvider(chrome, immediate = onPager && vm.swiping) {
         val p = LocalPal.current
         Box(Modifier.fillMaxSize().background(p.paper)) {
             Column(
@@ -100,6 +110,10 @@ private fun TodayPager(vm: AppModel) {
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { if (it != vm.page && it in vm.places.indices) vm.onPage(it) }
     }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.isScrollInProgress to pager.currentPage + pager.currentPageOffsetFraction }
+            .collect { (moving, at) -> vm.swiping = moving; vm.swipePos = at }
+    }
     HorizontalPager(pager, modifier = Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }, beyondViewportPageCount = 1) { i ->
         val pl = places.getOrNull(i) ?: return@HorizontalPager
         // Each page in its own weather's colours, so swiping shows the next place's paper coming in.
@@ -114,6 +128,7 @@ private fun TodayPager(vm: AppModel) {
                     onForecast = { vm.tab = Tab.FORECAST },
                     onHealth = { vm.tab = Tab.HEALTH },
                     euAqi = vm.euAqi,
+                    pageOffset = { (pager.currentPage - i) + pager.currentPageOffsetFraction },
                 )
             }
         }

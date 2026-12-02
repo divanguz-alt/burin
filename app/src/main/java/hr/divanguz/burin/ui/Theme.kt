@@ -1,7 +1,10 @@
 package hr.divanguz.burin.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -40,13 +43,23 @@ fun Palette.toPal() = Pal(
 
 /** Provides [target], cross-fading every colour when the weather (or the place) changes. */
 @Composable
-fun PalProvider(target: Palette, content: @Composable () -> Unit) {
-    val t = target.toPal()
-    val spec = tween<Color>(450)
+fun PalProvider(target: Palette, content: @Composable () -> Unit) = PalProvider(target.toPal(), false, content)
+
+/** [immediate] follows the target frame by frame (a swipe drives it); otherwise colours fade in 450 ms. */
+@Composable
+fun PalProvider(t: Pal, immediate: Boolean, content: @Composable () -> Unit) {
+    val spec: AnimationSpec<Color> = if (immediate) snap() else tween(450)
     @Composable fun a(c: Color) = animateColorAsState(c, spec, label = "pal").value
     val pal = Pal(a(t.paper), a(t.ink), a(t.ink2), a(t.rule), a(t.accent), a(t.rain), a(t.area), a(t.iconA), a(t.iconB), a(t.iconSun), t.dark)
     CompositionLocalProvider(LocalPal provides pal, content = content)
 }
+
+/** Between two palettes, [f] 0–1; used while swiping between places. */
+fun Pal.mix(o: Pal, f: Float) = Pal(
+    lerp(paper, o.paper, f), lerp(ink, o.ink, f), lerp(ink2, o.ink2, f), lerp(rule, o.rule, f), lerp(accent, o.accent, f),
+    lerp(rain, o.rain, f), lerp(area, o.area, f), lerp(iconA, o.iconA, f), lerp(iconB, o.iconB, f), lerp(iconSun, o.iconSun, f),
+    if (f < 0.5f) dark else o.dark,
+)
 
 /**
  * Type: the phone's own font only (follows One UI's font setting), weights from FontWeight, tabular

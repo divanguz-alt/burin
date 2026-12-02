@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
     var page by mutableIntStateOf(0)
     var tab by mutableStateOf(Tab.TODAY)
+    /** The pager's position (page + fraction) and whether a swipe is moving it; drives the chrome colours. */
+    var swipePos by mutableFloatStateOf(0f)
+    var swiping by mutableStateOf(false)
     var panelOpen by mutableStateOf(false)
     var aboutOpen by mutableStateOf(false)
     /** The newest GitHub release, looked up once per start; null until known or when offline. */

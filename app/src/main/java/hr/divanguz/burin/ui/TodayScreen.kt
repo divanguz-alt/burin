@@ -1,5 +1,14 @@
 package hr.divanguz.burin.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +29,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.math.abs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,9 +62,17 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -> Unit, onForecast: () -> Unit, onHealth: () -> Unit, euAqi: Boolean = false) {
+fun TodayPage(
+    report: Report?, loading: Boolean, error: String?, onRefresh: () -> Unit, onForecast: () -> Unit, onHealth: () -> Unit,
+    euAqi: Boolean = false, pageOffset: () -> Float = { 0f },
+) {
     val p = LocalPal.current
-    PullToRefreshBox(isRefreshing = loading && report != null, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    val pull = rememberPullToRefreshState()
+    val refreshing = loading && report != null
+    PullToRefreshBox(
+        isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize(), state = pull,
+        indicator = { PullBar(pull, refreshing, report?.source?.substringBefore(" (")) },
+    ) {
         if (report == null) {
             Empty(if (error != null && !loading) "$error. Povuci prema dolje za novi pokušaj." else "Učitavam prognozu…")
             return@PullToRefreshBox
@@ -58,13 +82,37 @@ fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -
         val kind = Kind.of(c.code)
         val today = f.days.firstOrNull()
         val prose = remember(f) { Story.today(f) }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val motion = LocalMotion.current
+        WeatherBackdrop(kind, c.isDay)
+        // The page follows the finger down a little, leaving room for the hint above it.
+        BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { translationY = pull.distanceFraction.coerceIn(0f, 1.4f) * 44.dp.toPx() }) {
         val minH = maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().heightIn(min = minH), verticalArrangement = Arrangement.SpaceBetween) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(Words.deg(c.temp), style = Type.of(84.sp, FontWeight.Light, p.ink, lineHeight = 84.sp))
+            Row(
+                Modifier.fillMaxWidth().padding(top = 14.dp).graphicsLayer {
+                    // While swiping, the big number arrives a little after its page.
+                    if (motion) {
+                        val off = pageOffset()
+                        translationX = -off * 48.dp.toPx()
+                        alpha = 1f - 0.7f * abs(off).coerceAtMost(1f)
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A new temperature rolls in: up when it got warmer, down when colder.
+                AnimatedContent(
+                    targetState = c.temp.roundToInt(),
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        (slideInVertically(tween(420)) { if (up) it else -it } + fadeIn(tween(420))) togetherWith
+                            (slideOutVertically(tween(420)) { if (up) -it else it } + fadeOut(tween(300))) using SizeTransform(clip = true)
+                    },
+                    label = "temp",
+                ) { v ->
+                    Text(Words.deg(v), style = Type.of(84.sp, FontWeight.Light, p.ink, lineHeight = 84.sp))
+                }
                 Spacer(Modifier.width(14.dp))
                 val stats = buildString {
                     append("osjećaj ").append(Words.deg(c.feels)).append('\n')
@@ -140,6 +188,40 @@ fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -
         }
         }
         }
+    }
+}
+
+/**
+ * Pull to refresh as a line in the paper's accent under the header rule: it fills as you pull, then a
+ * short segment runs along it while the source answers. A word above the page says what happens.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PullBar(state: PullToRefreshState, refreshing: Boolean, source: String?) {
+    val p = LocalPal.current
+    val run = if (refreshing) loopSeconds(1.2f) else null
+    Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+            val w = size.width
+            if (run != null) {
+                val seg = w * 0.18f
+                val c = run.value / 1.2f
+                val x = (if (c < 0.5f) c * 2f else (1f - c) * 2f) * (w - seg)
+                drawRect(p.accent, Offset(x, 0f), Size(seg, size.height))
+            } else if (state.distanceFraction > 0f) {
+                drawRect(p.accent, Offset.Zero, Size(w * state.distanceFraction.coerceAtMost(1f), size.height))
+            }
+        }
+        val hint = when {
+            refreshing -> if (source == null || source.startsWith("Prosjek")) "Pitam izvore…" else "Pitam $source…"
+            state.distanceFraction >= 1f -> "Pusti za novu prognozu"
+            else -> "Povuci za novu prognozu"
+        }
+        val a = if (refreshing) 1f else clamp01((state.distanceFraction - 0.55f) / 0.35f)
+        if (a > 0f) Text(
+            hint, style = Type.of(13.sp, color = p.ink2), textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).graphicsLayer { alpha = a },
+        )
     }
 }
 

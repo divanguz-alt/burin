@@ -1,6 +1,10 @@
 package hr.divanguz.burin.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,7 +65,9 @@ fun Header(
                 LocationArrow(p.ink, Modifier.size(14.dp).semantics { contentDescription = "Trenutna lokacija" })
                 Spacer(Modifier.width(8.dp))
             }
-            Text(name, style = Type.of(26.sp, FontWeight.Bold, p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Crossfade(name, Modifier.weight(1f, fill = false), animationSpec = tween(260), label = "name") { n ->
+                Text(n, style = Type.of(26.sp, FontWeight.Bold, p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Spacer(Modifier.width(8.dp))
             Canvas(Modifier.size(16.dp).rotate(turn)) {
                 val s = size.width / 16f
@@ -70,7 +76,9 @@ fun Header(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stamp, style = Type.of(13.sp, color = if (stale) p.accent else p.ink2), maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+            Crossfade(stamp, Modifier.padding(start = 12.dp), animationSpec = tween(400), label = "stamp") { st ->
+                Text(st, style = Type.of(13.sp, color = if (stale) p.accent else p.ink2), maxLines = 1)
+            }
             Box(
                 Modifier
                     .size(48.dp)
@@ -156,7 +164,11 @@ fun PageMarks(count: Int, current: Int, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     if (count < 2) return
     Row(modifier.semantics { contentDescription = "Mjesto ${current + 1} od $count" }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(count) { i -> Box(Modifier.size(if (i == current) 7.dp else 5.dp).background(if (i == current) p.ink else p.rule).align(Alignment.CenterVertically)) }
+        repeat(count) { i ->
+            val on = i == current
+            val sz by animateDpAsState(if (on) 7.dp else 5.dp, tween(260), label = "mark")
+            Box(Modifier.size(sz).background(animateColorAsState(if (on) p.ink else p.rule, tween(260), label = "markc").value).align(Alignment.CenterVertically))
+        }
     }
 }
 
