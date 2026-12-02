@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 
 /** Pollen, air and UV, as tables. */
 @Composable
-fun HealthPage(report: Report?) {
+fun HealthPage(report: Report?, euAqi: Boolean = false, onScale: (Boolean) -> Unit = {}) {
     val p = LocalPal.current
     if (report == null) { Empty("Učitavam…"); return }
     val air = report.air
@@ -47,11 +47,12 @@ fun HealthPage(report: Report?) {
                     if (level == "nema") append("Peludi u zraku nema. ")
                     else append("Pelud je ").append(level).append(", najviše ").append(Words.pollenName(pollenWorst.key).lowercase()).append(". ")
                 }
-                Words.aqiWord(air.usAqi, air.aqi)?.let { append("Zrak je ").append(it).append(": ").append(Words.aqiPair(air.usAqi, air.aqi)).append('.') }
+                if (euAqi && air.aqi != null) append("Zrak je ").append(Words.aqi(air.aqi)).append(": EU ").append(air.aqi).append(air.usAqi?.let { " (AQI $it)" }.orEmpty()).append('.')
+                else Words.aqiWord(air.usAqi, air.aqi)?.let { append("Zrak je ").append(it).append(": ").append(Words.aqiPair(air.usAqi, air.aqi)).append('.') }
             }
         }
         Text(sentence.trim(), style = Type.of(18.sp, color = p.ink, lineHeight = 25.sp), modifier = Modifier.padding(top = 14.dp))
-        if (air != null) AqiBlock(air.usAqi, air.aqi, air.usAqiPeak, air.aqiPeak, air.aqiPeakTime)
+        if (air != null) AqiBlock(air.usAqi, air.aqi, air.usAqiPeak, air.aqiPeak, air.aqiPeakTime, euAqi, onScale)
 
         if (air != null && air.pollen.isNotEmpty()) {
             val days = listOf("danas") + (1..3).map { Words.DAYS_SHORT[now.toLocalDate().plusDays(it.toLong()).dayOfWeek.value - 1] }

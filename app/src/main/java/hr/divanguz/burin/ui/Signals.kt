@@ -1,5 +1,6 @@
 package hr.divanguz.burin.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hr.divanguz.burin.data.Report
@@ -52,6 +54,16 @@ object Signal {
     fun aqiEu(eu: Int): Int = when { eu <= 40 -> 0; eu <= 60 -> 1; else -> 2 }
     fun uv(v: Double): Int = when { v < 3 -> 0; v < 6 -> 1; else -> 2 }
     fun pollen(word: String): Int = when (word) { "nema", "niska" -> 0; "umjerena" -> 1; else -> 2 }
+
+    /** The European index bands as the EEA colours them; the last block is everything over 100. */
+    val EU_BANDS = listOf(
+        20 to Color(Oklch.argb(87.0, 0.12, 190.0)),
+        40 to Color(Oklch.argb(76.0, 0.12, 170.0)),
+        60 to Color(Oklch.argb(90.0, 0.17, 105.0)),
+        80 to Color(Oklch.argb(66.0, 0.20, 25.0)),
+        100 to Color(Oklch.argb(40.0, 0.15, 10.0)),
+        150 to Color(Oklch.argb(38.0, 0.15, 320.0)),
+    )
 
     /** US AQI bands as the EPA colours them, for the scale on the Health page. */
     val US_BANDS = listOf(
@@ -98,7 +110,7 @@ private fun SignalTile(label: String, value: String, word: String, note: String,
 
 /** Air, pollen and UV at a glance; tapping opens the Health page. */
 @Composable
-fun HealthSignals(report: Report, onHealth: () -> Unit) {
+fun HealthSignals(report: Report, euFirst: Boolean, onHealth: () -> Unit) {
     val air = report.air
     Row(
         Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(top = 14.dp, bottom = 10.dp)
@@ -107,14 +119,10 @@ fun HealthSignals(report: Report, onHealth: () -> Unit) {
     ) {
         val us = air?.usAqi
         val eu = air?.aqi
-        if (us != null || eu != null) {
-            SignalTile(
-                "Zrak", "${us ?: eu}",
-                Words.aqiWord(us, eu).orEmpty(),
-                if (us != null && eu != null) "EU $eu" else if (us == null) "EU indeks" else "",
-                if (us != null) Signal.aqi(us) else Signal.aqiEu(eu!!),
-                Modifier.weight(1.15f),
-            )
+        if (eu != null && (euFirst || us == null)) {
+            SignalTile("Zrak", "$eu", Words.aqi(eu), us?.let { "AQI $it" } ?: "EU indeks", Signal.aqiEu(eu), Modifier.weight(1.15f))
+        } else if (us != null) {
+            SignalTile("Zrak", "$us", Words.usAqi(us), eu?.let { "EU $it" }.orEmpty(), Signal.aqi(us), Modifier.weight(1.15f))
         } else SignalTile("Zrak", "—", "nema podataka", "", -1, Modifier.weight(1.15f))
 
         val pollen = air?.pollen.orEmpty()
@@ -131,54 +139,73 @@ fun HealthSignals(report: Report, onHealth: () -> Unit) {
     }
 }
 
-/** The Health page's air block: a big US AQI with its lamp, the European index beside it, and the US scale. */
+/** One AQI as shown: its number, word, lamp and scale. */
+private class Index(val value: Int, val name: String, val word: String, val level: Int, val bands: List<Pair<Int, Color>>, val labels: List<String>)
+
+private fun usIndex(v: Int) = Index(v, "američki AQI", Words.usAqi(v), Signal.aqi(v), Signal.US_BANDS, listOf("0", "50", "100", "150", "200", "300", "500"))
+private fun euIndex(v: Int) = Index(v, "europski indeks", Words.aqi(v), Signal.aqiEu(v), Signal.EU_BANDS, listOf("0", "20", "40", "60", "80", "100", "100+"))
+
+/**
+ * The Health page's air block: the chosen index big, with its lamp and colour scale; the other one small
+ * beside it. Tapping the small one makes it the big one ([onScale] with true for the European index).
+ */
 @Composable
-fun AqiBlock(us: Int?, eu: Int?, peakUs: Int?, peakEu: Int?, peakTime: String?) {
+fun AqiBlock(us: Int?, eu: Int?, peakUs: Int?, peakEu: Int?, peakTime: String?, euFirst: Boolean, onScale: (Boolean) -> Unit) {
     val p = LocalPal.current
     if (us == null && eu == null) return
-    Column(Modifier.padding(top = 16.dp)) {
+    val showEu = (euFirst && eu != null) || us == null
+    val main = if (showEu) euIndex(eu!!) else usIndex(us!!)
+    val other = if (showEu) us?.let { usIndex(it) } else eu?.let { euIndex(it) }
+    Column(Modifier.padding(top = 16.dp).animateContentSize()) {
         Hairline(strong = true, thickness = 2.dp)
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrafficLight(if (us != null) Signal.aqi(us) else Signal.aqiEu(eu!!), lamp = 16.dp)
+            TrafficLight(main.level, lamp = 16.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text("Kvaliteta zraka, AQI", style = Type.of(13.sp, color = p.ink2))
-                Text("${us ?: eu}", style = Type.of(64.sp, FontWeight.Light, p.ink, lineHeight = 66.sp))
-                Text(Words.aqiWord(us, eu).orEmpty().replaceFirstChar { it.uppercase() }, style = Type.of(17.sp, FontWeight.SemiBold, p.ink))
+                Text("Kvaliteta zraka, " + main.name, style = Type.of(13.sp, color = p.ink2))
+                Text("${main.value}", style = Type.of(64.sp, FontWeight.Light, p.ink, lineHeight = 66.sp))
+                Text(main.word.replaceFirstChar { it.uppercase() }, style = Type.of(17.sp, FontWeight.SemiBold, p.ink))
             }
-            if (us != null && eu != null) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("europski", style = Type.of(13.sp, color = p.ink2))
-                    Text("$eu", style = Type.of(34.sp, FontWeight.Light, p.ink, lineHeight = 38.sp))
-                    Text(Words.aqi(eu), style = Type.of(14.sp, color = p.ink2))
+            if (other != null) {
+                Column(
+                    Modifier.heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Prikaži " + other.name) { onScale(!showEu) }
+                        .padding(start = 12.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    Text(if (showEu) "američki" else "europski", style = Type.of(13.sp, color = p.ink2).copy(textDecoration = TextDecoration.Underline))
+                    Text("${other.value}", style = Type.of(34.sp, FontWeight.Light, p.ink, lineHeight = 38.sp))
+                    Text(other.word, style = Type.of(14.sp, color = p.ink2))
                 }
             }
         }
-        if (us != null) AqiScale(us, Modifier.padding(top = 14.dp))
+        AqiScale(main, Modifier.padding(top = 14.dp))
         val at = peakTime?.let { runCatching { LocalDateTime.parse(it).hour }.getOrNull() }
-        Words.aqiPair(peakUs, peakEu)?.let { pk ->
-            Text(
-                "Danas najviše $pk${at?.let { " oko $it h" }.orEmpty()}. AQI je američka ljestvica (0–500), EU europska (0–100+).",
-                style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp),
-                modifier = Modifier.padding(top = 10.dp),
-            )
-        }
+        val peak = if (showEu) peakEu?.let { "EU $it" + (peakUs?.let { u -> " (AQI $u)" } ?: "") } else Words.aqiPair(peakUs, peakEu)
+        Text(
+            listOfNotNull(
+                peak?.let { "Danas najviše $it${at?.let { h -> " oko $h h" }.orEmpty()}." },
+                if (other != null) "Dodirni manji broj za drugu ljestvicu." else null,
+                "AQI je američka ljestvica (0–500), EU europska (0–100+).",
+            ).joinToString(" "),
+            style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp),
+            modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }
 
-/** The US AQI bands as six equal blocks, with a marker over the value. */
+/** An index's bands as equal blocks, with a marker over the value. */
 @Composable
-private fun AqiScale(us: Int, modifier: Modifier = Modifier) {
+private fun AqiScale(index: Index, modifier: Modifier = Modifier) {
     val p = LocalPal.current
-    val bands = Signal.US_BANDS
-    // Where the value sits: equal width per band, linear inside it.
+    val bands = index.bands
     var lower = 0
     var pos = 1f
     for ((i, b) in bands.withIndex()) {
-        if (us <= b.first) { pos = (i + (us - lower).toFloat() / (b.first - lower)) / bands.size; break }
+        if (index.value <= b.first) { pos = (i + (index.value - lower).toFloat() / (b.first - lower)) / bands.size; break }
         lower = b.first
     }
-    BoxWithConstraints(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "AQI $us na ljestvici od 0 do 500" }) {
+    BoxWithConstraints(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${index.name} ${index.value} na ljestvici od 0 do ${index.labels.last()}" }) {
         val w = maxWidth
         Column {
             Canvas(Modifier.fillMaxWidth().height(8.dp)) {
@@ -190,10 +217,10 @@ private fun AqiScale(us: Int, modifier: Modifier = Modifier) {
                 bands.forEach { (_, c) -> Box(Modifier.weight(1f).height(10.dp).background(c)) }
             }
             Box(Modifier.fillMaxWidth().height(18.dp)) {
-                listOf(0).plus(bands.map { it.first }).forEachIndexed { i, v ->
+                index.labels.forEachIndexed { i, v ->
                     val x = w * (i.toFloat() / bands.size)
                     Text(
-                        "$v", style = Type.of(11.sp, color = p.ink2),
+                        v, style = Type.of(11.sp, color = p.ink2),
                         textAlign = if (i == 0) TextAlign.Start else if (i == bands.size) TextAlign.End else TextAlign.Center,
                         modifier = Modifier.width(32.dp).offset(x = (x - if (i == 0) 0.dp else if (i == bands.size) 32.dp else 16.dp)).padding(top = 3.dp),
                     )

@@ -45,6 +45,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("use_location", true)
         set(v) = prefs.edit().putBoolean("use_location", v).apply()
 
+    /** Show the European air index first instead of the US AQI (tap on the Health page). */
+    var euAqi: Boolean
+        get() = prefs.getBoolean("aqi_eu", false)
+        set(v) = prefs.edit().putBoolean("aqi_eu", v).apply()
+
     var lastPlaceKey: String?
         get() = prefs.getString("last_place", null)
         set(v) = prefs.edit().putString("last_place", v).apply()
@@ -72,6 +77,16 @@ class Store(context: Context) {
         val tmp = File(dir, r.place.key + ".tmp")
         tmp.writeText(json.encodeToString(Report.serializer(), r))
         tmp.renameTo(f)
+    }
+
+    /** What every source says right now for [place] (Settings → Izvor prognoze). */
+    suspend fun compare(place: Place): Map<Source, Result<Pair<Forecast, String?>?>> = withContext(Dispatchers.IO) {
+        val base = runCatching { OpenMeteo.fetch(place.lat, place.lon) }
+        coroutineScope {
+            Source.entries.associateWith { s ->
+                async { base.mapCatching { b -> Sources.one(place, b, s, File(app.cacheDir, "dhmz_7d.xml")) } }
+            }.mapValues { it.value.await() }
+        }
     }
 
     /** Drops cached reports of places that are neither here nor a favourite. */

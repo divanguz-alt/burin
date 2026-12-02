@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -> Unit, onForecast: () -> Unit, onHealth: () -> Unit) {
+fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -> Unit, onForecast: () -> Unit, onHealth: () -> Unit, euAqi: Boolean = false) {
     val p = LocalPal.current
     PullToRefreshBox(isRefreshing = loading && report != null, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         if (report == null) {
@@ -135,7 +135,7 @@ fun TodayPage(report: Report?, loading: Boolean, error: String?, onRefresh: () -
         }
         Column(Modifier.padding(top = 12.dp)) {
             Hairline(strong = true, thickness = 2.dp)
-            HealthSignals(report, onHealth)
+            HealthSignals(report, euAqi, onHealth)
         }
         }
         }

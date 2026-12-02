@@ -134,6 +134,8 @@ fun AboutPanel(vm: AppModel, onEnableLocation: () -> Unit) {
 private fun SourceSection(vm: AppModel) {
     val p = LocalPal.current
     val choice = vm.source
+    androidx.compose.runtime.LaunchedEffect(vm.current?.key) { vm.compareSources() }
+    val readings = vm.readings
     Hairline(strong = true, modifier = Modifier.padding(top = 18.dp))
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("Izvor prognoze", style = Type.of(17.sp, FontWeight.SemiBold, p.ink))
@@ -150,8 +152,9 @@ private fun SourceSection(vm: AppModel) {
         }
     }
     Text(
-        if (choice.average) "Temperature i kiša su prosjek označenih, nebo ono što kaže većina. DHMZ-ova izmjerena temperatura ostaje kakva jest."
-        else "Vjetar, izlazak sunca, UV i zrak uvijek su s Open-Meteo.",
+        (if (choice.average) "Temperature i kiša su prosjek označenih, nebo ono što kaže većina. DHMZ-ova izmjerena temperatura ostaje kakva jest."
+        else "Vjetar, izlazak sunca, UV i zrak uvijek su s Open-Meteo.") +
+            (vm.comparedFor?.let { " Ispod svakog piše što sada kaže za ${it.name}." } ?: ""),
         style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp),
     )
     Source.entries.forEach { s ->
@@ -176,7 +179,11 @@ private fun SourceSection(vm: AppModel) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text(s.label, style = Type.of(16.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, p.ink))
-                    Text(s.note, style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp))
+                    Text(
+                        if (readings == null) "Pitam…" else readings[s].orEmpty(),
+                        style = Type.of(14.sp, color = p.ink, lineHeight = 19.sp),
+                    )
+                    Text(s.note, style = Type.of(12.sp, color = p.ink2, lineHeight = 16.sp))
                 }
             }
             Hairline()

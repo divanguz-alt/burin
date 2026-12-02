@@ -18,6 +18,9 @@ import hr.divanguz.burin.data.Report
 import hr.divanguz.burin.data.Here
 import hr.divanguz.burin.data.Store
 import hr.divanguz.burin.data.SourceChoice
+import hr.divanguz.burin.data.Source
+import hr.divanguz.burin.data.Forecast
+import hr.divanguz.burin.model.Words
 import hr.divanguz.burin.data.Updater
 import hr.divanguz.burin.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -176,6 +179,45 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess { reports[key] = it; errors.remove(key) }
                 .onFailure { errors[key] = "Prognoza nije stigla" }
             loading[key] = false
+        }
+    }
+
+    var euAqi by mutableStateOf(store.euAqi)
+        private set
+
+    fun showEuAqi(eu: Boolean) { euAqi = eu; store.euAqi = eu }
+
+    /** Each source's answer for [comparedFor] as one line ("8° · vedro · sutra 14° / 6°"), null while loading. */
+    var readings by mutableStateOf<Map<Source, String>?>(null)
+        private set
+    var comparedFor by mutableStateOf<Place?>(null)
+        private set
+    private var comparedAt = 0L
+
+    /** Asks every source about the current place; again only after 10 min or for another place. */
+    fun compareSources() {
+        val place = current ?: return
+        if (comparedFor?.key == place.key && System.currentTimeMillis() - comparedAt < 10 * 60_000L && readings != null) return
+        comparedFor = place
+        readings = null
+        viewModelScope.launch {
+            val all = store.compare(place)
+            if (comparedFor?.key != place.key) return@launch
+            readings = all.mapValues { (s, r) -> r.fold({ it?.let { (f, obs) -> reading(f, obs) } ?: "samo u Hrvatskoj" }, { "ne odgovara" }) }
+            comparedAt = System.currentTimeMillis()
+        }
+    }
+
+    private fun reading(f: Forecast, observed: String?): String {
+        val c = f.current
+        val tomorrow = f.days.getOrNull(1)
+        return buildString {
+            append(Words.deg(c.temp))
+            observed?.let { append(" (izmjereno u ").append(it.removeSuffix("h")).append("\u00A0h)") }
+            append(" · ").append(Words.sky(c.code, c.isDay).lowercase())
+            tomorrow?.let { append(" · sutra ").append(Words.deg(it.max)).append(" / ").append(Words.deg(it.min)) }
+            val rain = f.hours.take(12).sumOf { it.precip }
+            append(" · ").append(if (rain < 0.1) "suho 12 h" else "kiša ${Words.mm(rain)} mm u 12 h")
         }
     }
 

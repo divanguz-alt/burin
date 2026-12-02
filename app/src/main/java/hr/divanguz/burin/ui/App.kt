@@ -74,7 +74,7 @@ fun BurinApp(vm: AppModel, onEnableLocation: () -> Unit) {
                         vm.tab == Tab.TODAY -> TodayPager(vm)
                         vm.tab == Tab.RADAR -> RadarPage(place, report, vm.radar, vm.radarError)
                         vm.tab == Tab.FORECAST -> ForecastPage(report)
-                        vm.tab == Tab.HEALTH -> HealthPage(report)
+                        vm.tab == Tab.HEALTH -> HealthPage(report, vm.euAqi, vm::showEuAqi)
                     }
                 }
                 if (!vm.panelOpen && !vm.aboutOpen && vm.tab == Tab.TODAY) {
@@ -113,6 +113,7 @@ private fun TodayPager(vm: AppModel) {
                     onRefresh = { vm.refresh(pl, force = true) },
                     onForecast = { vm.tab = Tab.FORECAST },
                     onHealth = { vm.tab = Tab.HEALTH },
+                    euAqi = vm.euAqi,
                 )
             }
         }

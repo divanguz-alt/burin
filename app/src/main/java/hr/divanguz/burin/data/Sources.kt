@@ -42,14 +42,7 @@ data class Sourced(val forecast: Forecast, val label: String)
 object Sources {
     /** Fetches [choice] for [place] on top of [base] (Open-Meteo best match). Failures fall back to [base]. */
     fun fetch(place: Place, base: Forecast, choice: SourceChoice, dhmzCache: java.io.File): Sourced {
-        fun one(s: Source): Pair<Forecast, String?>? = runCatching {
-            when (s) {
-                Source.OPEN_METEO -> base to null
-                Source.ICON, Source.ECMWF, Source.METEO_FRANCE -> OpenMeteo.fetch(place.lat, place.lon, s.model) to null
-                Source.MET_NO -> MetNo.overlay(base, Http.get(MetNo.url(place.lat, place.lon))) to null
-                Source.DHMZ -> if (place.countryCode != "HR") null else Dhmz.overlay(base, place.lat, place.lon, dhmzCache)
-            }
-        }.getOrNull()
+        fun one(s: Source): Pair<Forecast, String?>? = runCatching { one(place, base, s, dhmzCache) }.getOrNull()
 
         if (!choice.average) {
             val s = choice.single
@@ -66,6 +59,17 @@ object Sources {
                 Sourced(avg.keepQuarters(members.all { it.first.isOpenMeteo }), "Prosjek ${members.size}" + (measured?.third?.let { " ($it)" } ?: ""))
             }
         }
+    }
+
+    /**
+     * One source on top of [base]; the second value is when DHMZ measured ("22h"). Null for DHMZ outside
+     * Croatia; throws when the source doesn't answer.
+     */
+    fun one(place: Place, base: Forecast, s: Source, dhmzCache: java.io.File): Pair<Forecast, String?>? = when (s) {
+        Source.OPEN_METEO -> base to null
+        Source.ICON, Source.ECMWF, Source.METEO_FRANCE -> OpenMeteo.fetch(place.lat, place.lon, s.model) to null
+        Source.MET_NO -> MetNo.overlay(base, Http.get(MetNo.url(place.lat, place.lon))) to null
+        Source.DHMZ -> if (place.countryCode != "HR") null else Dhmz.overlay(base, place.lat, place.lon, dhmzCache)
     }
 
     /** The 15-minute rain is Open-Meteo's: kept only when the hours are too, so the story never contradicts the chart. */
