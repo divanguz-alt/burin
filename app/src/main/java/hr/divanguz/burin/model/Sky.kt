@@ -97,6 +97,27 @@ object Words {
         else -> "izrazito loš"
     }
 
+    /** US EPA bands. */
+    fun usAqi(v: Int): String = when {
+        v <= 50 -> "dobar"
+        v <= 100 -> "umjeren"
+        v <= 150 -> "nezdrav za osjetljive"
+        v <= 200 -> "nezdrav"
+        v <= 300 -> "vrlo nezdrav"
+        else -> "opasan"
+    }
+
+    /** "AQI 158 (EU: 89)": the US index first, the European one beside it; either may be missing. */
+    fun aqiPair(us: Int?, eu: Int?): String? = when {
+        us != null && eu != null -> "AQI $us (EU: $eu)"
+        us != null -> "AQI $us"
+        eu != null -> "AQI (EU: $eu)"
+        else -> null
+    }
+
+    /** The word for the pair: the US scale when there is a US value, else the European one. */
+    fun aqiWord(us: Int?, eu: Int?): String? = us?.let { usAqi(it) } ?: eu?.let { aqi(it) }
+
     fun uv(v: Double): String = when {
         v < 3 -> "nizak"
         v < 6 -> "umjeren"

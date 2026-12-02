@@ -47,7 +47,7 @@ fun HealthPage(report: Report?) {
                     if (level == "nema") append("Peludi u zraku nema. ")
                     else append("Pelud je ").append(level).append(", najviše ").append(Words.pollenName(pollenWorst.key).lowercase()).append(". ")
                 }
-                air.aqi?.let { append("Zrak je ").append(Words.aqi(it)).append('.') }
+                Words.aqiWord(air.usAqi, air.aqi)?.let { append("Zrak je ").append(it).append(": ").append(Words.aqiPair(air.usAqi, air.aqi)).append('.') }
             }
         }
         Text(sentence.trim(), style = Type.of(18.sp, color = p.ink, lineHeight = 25.sp), modifier = Modifier.padding(top = 14.dp))
@@ -89,10 +89,10 @@ fun HealthPage(report: Report?) {
                     Hairline()
                 }
             }
-            air.aqiPeak?.let { pk ->
+            Words.aqiPair(air.usAqiPeak, air.aqiPeak)?.let { pk ->
                 val at = air.aqiPeakTime?.let { runCatching { LocalDateTime.parse(it).hour }.getOrNull() }
                 Text(
-                    "Europski indeks kvalitete zraka: sada ${air.aqi ?: "—"}, danas najviše $pk${at?.let { " oko $it h" }.orEmpty()} (${Words.aqi(pk)}).",
+                    "Indeks kvalitete zraka: sada ${Words.aqiPair(air.usAqi, air.aqi) ?: "—"}, danas najviše $pk${at?.let { " oko $it h" }.orEmpty()} (${Words.aqiWord(air.usAqiPeak, air.aqiPeak)}). AQI je američka ljestvica (0–500), EU europska (0–100+).",
                     style = Type.of(13.sp, color = p.ink2, lineHeight = 18.sp),
                     modifier = Modifier.padding(top = 8.dp),
                 )

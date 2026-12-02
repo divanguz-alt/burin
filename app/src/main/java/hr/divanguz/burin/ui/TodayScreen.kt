@@ -191,7 +191,7 @@ private fun FooterLine(report: Report, onHealth: () -> Unit) {
             val worst = list.maxByOrNull { it.now ?: it.days.firstOrNull() ?: 0.0 }
             add("Pelud " + Words.pollen(worst?.key.orEmpty(), worst?.now ?: worst?.days?.firstOrNull()))
         }
-        air?.aqi?.let { add("zrak $it, ${Words.aqi(it)}") }
+        air?.let { a -> Words.aqiPair(a.usAqi, a.aqi)?.let { add("$it, ${Words.aqiWord(a.usAqi, a.aqi)}") } }
         val uv = report.forecast.days.firstOrNull()?.uvMax ?: air?.uv
         uv?.let { add("UV ${it.roundToInt()}") }
     }

@@ -22,6 +22,9 @@ data class Air(
     val pm10Peak: Double?,
     val no2Peak: Double?,
     val pollen: List<Pollen>,
+    /** US EPA AQI (what most watches and US apps show), now and today's highest after now. */
+    val usAqi: Int? = null,
+    val usAqiPeak: Int? = null,
 )
 
 /** One pollen type: grains/m³ now and the highest value of today and the next three days. */
@@ -34,8 +37,8 @@ object AirQuality {
     fun url(lat: Double, lon: Double): String = String.format(
         Locale.US,
         "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f" +
-            "&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,uv_index,%s" +
-            "&hourly=european_aqi,pm2_5,pm10,nitrogen_dioxide,%s&forecast_days=4&timezone=auto",
+            "&current=european_aqi,us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,uv_index,%s" +
+            "&hourly=european_aqi,us_aqi,pm2_5,pm10,nitrogen_dioxide,%s&forecast_days=4&timezone=auto",
         lat, lon, POLLEN.joinToString(",") { "${it}_pollen" }, POLLEN.joinToString(",") { "${it}_pollen" },
     )
 
@@ -82,6 +85,8 @@ object AirQuality {
             pm10Peak = restOfToday("pm10").maxOfOrNull { it.second },
             no2Peak = restOfToday("nitrogen_dioxide").maxOfOrNull { it.second },
             pollen = pollen,
+            usAqi = c.int("us_aqi"),
+            usAqiPeak = restOfToday("us_aqi").maxOfOrNull { it.second }?.toInt(),
         )
     }
 }

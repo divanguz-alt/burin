@@ -179,15 +179,20 @@ class BurinTest {
     fun parsesAirAndPollen() {
         val times = (0 until 96).map { LocalDateTime.of(2026, 3, 10, 0, 0).plusHours(it.toLong()).toString() }
         fun arr(xs: List<Any?>) = xs.joinToString(",", "[", "]") { if (it is String) "\"$it\"" else it.toString() }
-        val body = """{"current":{"time":"2026-03-10T13:00","european_aqi":32,"pm2_5":9.0,"pm10":16.0,"nitrogen_dioxide":28.0,"ozone":50.0,"uv_index":1.0,
+        val body = """{"current":{"time":"2026-03-10T13:00","european_aqi":32,"us_aqi":158,"pm2_5":9.0,"pm10":16.0,"nitrogen_dioxide":28.0,"ozone":50.0,"uv_index":1.0,
             "alder_pollen":4.0,"birch_pollen":0.0,"grass_pollen":null,"mugwort_pollen":null,"olive_pollen":null,"ragweed_pollen":null},
-            "hourly":{"time":${arr(times)},"european_aqi":${arr(times.indices.map { if (it == 19) 45 else 30 })},
+            "hourly":{"time":${arr(times)},"european_aqi":${arr(times.indices.map { if (it == 19) 45 else 30 })},"us_aqi":${arr(times.indices.map { if (it == 19) 170 else 100 })},
             "pm2_5":${arr(times.map { 9.0 })},"pm10":${arr(times.map { 16.0 })},"nitrogen_dioxide":${arr(times.map { 28.0 })},
             "alder_pollen":${arr(times.indices.map { (it % 24).toDouble() })},"birch_pollen":${arr(times.map { 0.0 })},
             "grass_pollen":${arr(times.map { null })},"mugwort_pollen":${arr(times.map { null })},"olive_pollen":${arr(times.map { null })},"ragweed_pollen":${arr(times.map { null })}}}"""
         val a = AirQuality.parse(body)
         assertEquals(32, a.aqi)
         assertEquals(45, a.aqiPeak)
+        assertEquals(158, a.usAqi)
+        assertEquals(170, a.usAqiPeak)
+        assertEquals("AQI 158 (EU: 32)", Words.aqiPair(a.usAqi, a.aqi))
+        assertEquals("nezdrav", Words.aqiWord(a.usAqi, a.aqi))
+        assertEquals("AQI (EU: 89)", Words.aqiPair(null, 89))
         assertEquals("2026-03-10T19:00", a.aqiPeakTime)
         assertEquals(listOf("alder", "birch"), a.pollen.map { it.key })
         assertEquals(23.0, a.pollen[0].days[0]!!, 0.0)
