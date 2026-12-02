@@ -1,0 +1,116 @@
+package hr.divanguz.burin.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import hr.divanguz.burin.data.Report
+import hr.divanguz.burin.model.Kind
+import hr.divanguz.burin.model.Palettes
+import hr.divanguz.burin.model.Scene
+
+fun sceneOf(r: Report?): Scene = r?.forecast?.current?.let { Scene.of(Kind.of(it.code), it.isDay) } ?: Scene.RAIN
+
+@Composable
+fun BurinApp(vm: AppModel, onEnableLocation: () -> Unit) {
+    val places = vm.places
+    val place = vm.current
+    val report = place?.let { vm.reports[it.key] }
+
+    BackHandler(enabled = vm.aboutOpen || vm.panelOpen || vm.tab != Tab.TODAY) {
+        when {
+            vm.aboutOpen -> vm.aboutOpen = false
+            vm.panelOpen && places.isNotEmpty() -> { vm.panelOpen = false; vm.search("") }
+            vm.tab != Tab.TODAY -> vm.tab = Tab.TODAY
+        }
+    }
+    LaunchedEffect(vm.tab) { if (vm.tab == Tab.RADAR) vm.loadRadar() }
+
+    PalProvider(Palettes.of(sceneOf(report))) {
+        val p = LocalPal.current
+        Box(Modifier.fillMaxSize().background(p.paper)) {
+            Column(
+                Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .imePadding()
+                    .padding(horizontal = 22.dp),
+            ) {
+                val fresh = report?.let { System.currentTimeMillis() - it.fetchedAt < 60 * 60_000L } ?: true
+                Header(
+                    name = place?.name ?: "Burin",
+                    isHere = place?.here == true,
+                    open = vm.panelOpen,
+                    stamp = report?.forecast?.current?.time?.let { stamp(it) + if (fresh) "" else " · staro" }.orEmpty(),
+                    stale = !fresh,
+                    onToggle = {
+                        if (vm.panelOpen && places.isEmpty()) return@Header
+                        vm.panelOpen = !vm.panelOpen; vm.aboutOpen = false; vm.search("")
+                    },
+                )
+                DoubleRule()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        vm.aboutOpen -> AboutPanel(vm, onEnableLocation)
+                        vm.panelOpen || place == null -> PlacesPanel(vm, onEnableLocation)
+                        vm.tab == Tab.TODAY -> TodayPager(vm)
+                        vm.tab == Tab.RADAR -> RadarPage(place, report, vm.radar, vm.radarError)
+                        vm.tab == Tab.FORECAST -> ForecastPage(report)
+                        vm.tab == Tab.HEALTH -> HealthPage(report)
+                    }
+                }
+                if (!vm.panelOpen && !vm.aboutOpen && vm.tab == Tab.TODAY) {
+                    PageMarks(places.size, vm.page, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp))
+                }
+                BottomNav(vm.tab) { t ->
+                    vm.panelOpen = false; vm.aboutOpen = false; vm.search("")
+                    vm.tab = t
+                }
+            }
+        }
+    }
+}
+
+/** Swipe between here and the favourites; the colours follow the page you land on. */
+@Composable
+private fun TodayPager(vm: AppModel) {
+    val places = vm.places
+    val pager = rememberPagerState(initialPage = vm.page.coerceIn(0, (places.size - 1).coerceAtLeast(0))) { places.size }
+    LaunchedEffect(vm.page, places.size) {
+        if (vm.page in places.indices && pager.currentPage != vm.page) pager.scrollToPage(vm.page)
+    }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { if (it != vm.page && it in vm.places.indices) vm.onPage(it) }
+    }
+    HorizontalPager(pager, modifier = Modifier.fillMaxSize(), key = { places.getOrNull(it)?.key ?: it }, beyondViewportPageCount = 1) { i ->
+        val pl = places.getOrNull(i) ?: return@HorizontalPager
+        // Each page in its own weather's colours, so swiping shows the next place's paper coming in.
+        PalProvider(Palettes.of(sceneOf(vm.reports[pl.key]))) {
+            val p = LocalPal.current
+            Box(Modifier.fillMaxSize().background(p.paper)) {
+                TodayPage(
+                    report = vm.reports[pl.key],
+                    loading = vm.loading[pl.key] == true,
+                    error = vm.errors[pl.key],
+                    onRefresh = { vm.refresh(pl, force = true) },
+                    onForecast = { vm.tab = Tab.FORECAST },
+                    onHealth = { vm.tab = Tab.HEALTH },
+                )
+            }
+        }
+    }
+}
