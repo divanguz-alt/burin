@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -85,11 +86,11 @@ fun TodayPage(
         val motion = LocalMotion.current
         WeatherBackdrop(kind, c.isDay)
         // The page follows the finger down a little, leaving room for the hint above it.
-        BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { translationY = pull.distanceFraction.coerceIn(0f, 1.4f) * 44.dp.toPx() }) {
-        val minH = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().heightIn(min = minH), verticalArrangement = Arrangement.SpaceBetween) {
-        Column {
+        // The traffic lights stay pinned at the bottom; everything above them scrolls when it doesn't fit.
+        // Only the scrolling part follows the finger down; the lights stay where they are.
+        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxWidth().clipToBounds().verticalScroll(rememberScrollState())
+            .graphicsLayer { translationY = pull.distanceFraction.coerceIn(0f, 1.4f) * 44.dp.toPx() }) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 14.dp).graphicsLayer {
                     // While swiping, the big number arrives a little after its page.
@@ -181,11 +182,9 @@ fun TodayPage(
             }
 
         }
-        Column(Modifier.padding(top = 12.dp)) {
+        Column(Modifier.padding(top = 8.dp)) {
             Hairline(strong = true, thickness = 2.dp)
             HealthSignals(report, euAqi, onHealth)
-        }
-        }
         }
         }
     }
@@ -235,20 +234,25 @@ private fun WarningLines(report: Report) {
         }
         return
     }
-    Column(Modifier.padding(top = 8.dp)) { report.warnings.take(3).forEach { w -> WarningLine(w) } }
+    // DHMZ issues one alert per hazard; those with the same colour and time read as one line.
+    val groups = report.warnings.groupBy { it.color to whenText(it) }.entries.sortedByDescending { e -> e.value.maxOf { it.level } }
+    Column(Modifier.padding(top = 4.dp)) { groups.take(2).forEach { (key, ws) -> WarningLine(key.first, key.second, ws) } }
 }
 
 @Composable
-private fun WarningLine(w: Warning) {
+private fun WarningLine(color: String, time: String, ws: List<Warning>) {
     val p = LocalPal.current
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) "Sakrij opis" else "Prikaži opis") { open = !open }) {
-        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 44.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(p.accent))
             Spacer(Modifier.width(8.dp))
-            Text("DHMZ: ${w.typeName}${whenText(w)}, ${w.color} upozorenje", style = Type.of(14.sp, FontWeight.SemiBold, p.accent))
+            Text(
+                "DHMZ, $color$time: " + ws.map { it.typeName }.distinct().joinToString(", "),
+                style = Type.of(14.sp, FontWeight.SemiBold, p.accent, lineHeight = 19.sp),
+            )
         }
-        if (open && w.description.isNotBlank()) {
+        if (open) ws.filter { it.description.isNotBlank() }.forEach { w ->
             Text(w.description, style = Type.of(14.sp, color = p.ink, lineHeight = 20.sp), modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
         }
     }
