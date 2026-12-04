@@ -69,10 +69,23 @@ class SourcesTest {
         assertEquals((1.0 + 0.0 + base.hours.first().precip) / 3, h.precip, 0.01)
         // A measured temperature wins over the mean.
         assertEquals(4.0, Average.combine(base, listOf(wet, dry), measured = wet).current.temp, 0.01)
-        // Tie between rain and clear: the wetter wins.
-        assertEquals(61, Average.code(listOf(61, 0)))
+        // Rain needs more than half; one model's snow grains against dry ones stay dry.
+        assertEquals(0, Average.code(listOf(61, 0)))
         assertEquals(0, Average.code(listOf(61, 0, 0)))
         assertEquals(63, Average.code(listOf(61, 63, 63, 1)))
+        assertEquals(45, Average.code(listOf(77, 77, 45, 3, 45)))
+        // Between dry skies a tie still goes to the wetter one.
+        assertEquals(3, Average.code(listOf(3, 0)))
+    }
+
+    @Test fun codesFollowTheAmountAndTemperature() {
+        assertEquals(45, hr.divanguz.burin.model.Kind.measured(77, 0.0, -1.5))
+        assertEquals(3, hr.divanguz.burin.model.Kind.measured(51, 0.03, -1.4))
+        assertEquals(56, hr.divanguz.burin.model.Kind.measured(51, 0.2, -1.0))
+        assertEquals(66, hr.divanguz.burin.model.Kind.measured(61, 0.8, 0.0))
+        assertEquals(61, hr.divanguz.burin.model.Kind.measured(61, 0.8, 3.0))
+        assertEquals(73, hr.divanguz.burin.model.Kind.measured(73, 1.0, -3.0))
+        assertEquals(95, hr.divanguz.burin.model.Kind.measured(95, 0.0, 10.0))
     }
 
     @Test fun dhmzFeed() {

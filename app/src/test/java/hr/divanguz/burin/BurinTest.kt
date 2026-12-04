@@ -79,7 +79,7 @@ class BurinTest {
 
     @Test
     fun snowIsCalledSnow() {
-        val f = OpenMeteo.parse(Fixtures.forecast(code = 73, hourCode = { 73 }, quarterRain = { t -> if (t.hour >= 16) 0.3 else 0.0 }))
+        val f = OpenMeteo.parse(Fixtures.forecast(code = 73, hourCode = { 73 }, hourRain = { t -> if (t.hour >= 16) 1.2 else 0.0 }, quarterRain = { t -> if (t.hour >= 16) 0.3 else 0.0 }))
         assertEquals("Snijeg od 16:00", Story.today(f).highlight)
     }
 

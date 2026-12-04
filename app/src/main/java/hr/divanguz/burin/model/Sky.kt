@@ -18,6 +18,24 @@ enum class Kind { CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, SLEET, SNOW, THUNDE
             95, 96, 99 -> THUNDER
             else -> CLOUDY
         }
+
+        /**
+         * The code a screen should show, given how much actually falls ([mm] in the hour, or the last 15 minutes
+         * for the current weather) and the temperature. A wet code under 0.1 mm is not shown as rain or snow:
+         * ICON reports "snow grains" (77) in freezing fog with 0.0 mm, ECMWF drizzle at 0.03 mm. Snow becomes fog,
+         * the rest cloudy. Rain or drizzle at or below 0 °C is freezing (glaze), so it reads "Ledena kiša".
+         */
+        fun measured(code: Int, mm: Double?, temp: Double?): Int {
+            val kind = of(code)
+            if (!kind.wet || kind == THUNDER) return code
+            if (mm != null && mm < 0.1) return if (kind == SNOW) 45 else 3
+            if (temp != null && temp <= 0.0) return when (code) {
+                51, 53, 55 -> 56
+                61, 63, 65, 80, 81, 82 -> 66
+                else -> code
+            }
+            return code
+        }
     }
 }
 

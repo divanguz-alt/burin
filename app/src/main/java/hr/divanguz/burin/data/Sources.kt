@@ -173,15 +173,17 @@ object MetNo {
 }
 
 /**
- * Several forecasts combined: temperatures, rain and its chance are means, the sky is what most of them say
- * (a tie goes to the wetter). A measured temperature (DHMZ station) is kept as it is.
+ * Several forecasts combined: temperatures, rain and its chance are means, the sky is what most of them say.
+ * Rain or snow needs more than half of them; otherwise the most common dry sky (a tie goes to the wetter). A measured temperature (DHMZ station) is kept as it is.
  */
 object Average {
     /** Wettest first: breaks a tie between equally common kinds. */
     private val WETNESS = listOf(Kind.THUNDER, Kind.SLEET, Kind.SNOW, Kind.RAIN, Kind.DRIZZLE, Kind.FOG, Kind.CLOUDY, Kind.PARTLY, Kind.CLEAR)
 
-    fun code(codes: List<Int>): Int? {
-        if (codes.isEmpty()) return null
+    fun code(all: List<Int>): Int? {
+        if (all.isEmpty()) return null
+        val wet = all.filter { Kind.of(it).wet }
+        val codes = if (wet.size * 2 > all.size) wet else all.filter { !Kind.of(it).wet }
         val kinds = codes.groupingBy { Kind.of(it) }.eachCount()
         val top = kinds.values.max()
         val kind = kinds.filterValues { it == top }.keys.minBy { WETNESS.indexOf(it) }
@@ -197,7 +199,7 @@ object Average {
         val current = base.current.copy(
             temp = temp,
             feels = base.current.feels + (temp - base.current.temp),
-            code = code(members.map { it.current.code }) ?: base.current.code,
+            code = Kind.measured(code(members.map { it.current.code }) ?: base.current.code, null, temp),
         )
         val hours = base.hours.mapNotNull { h ->
             val same = members.mapNotNull { m -> m.hours.firstOrNull { it.time == h.time } }
@@ -206,7 +208,7 @@ object Average {
                 temp = mean(same.map { it.temp }),
                 precip = mean(same.map { it.precip }),
                 pop = same.mapNotNull { it.pop }.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
-                code = code(same.map { it.code }) ?: h.code,
+                code = Kind.measured(code(same.map { it.code }) ?: h.code, mean(same.map { it.precip }), mean(same.map { it.temp })),
             )
         }
         val days = base.days.map { d ->

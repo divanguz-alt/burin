@@ -18,12 +18,16 @@ object Story {
     private fun hhmm(t: LocalDateTime) = String.format(java.util.Locale.ROOT, "%02d:%02d", t.hour, t.minute)
 
     /** What falls, as the subject of a sentence. */
-    private fun what(code: Int): String = when (Kind.of(code)) {
+    private fun what(code: Int): String = when (code) {
+        56, 57 -> "Ledena rosulja"
+        66, 67 -> "Ledena kiša"
+        else -> when (Kind.of(code)) {
         Kind.SNOW -> "Snijeg"
         Kind.SLEET -> "Susnježica"
         Kind.THUNDER -> "Pljusak s grmljavinom"
         Kind.DRIZZLE -> "Rosulja"
         else -> "Kiša"
+        }
     }
 
     /** The next 12 hours in 15-minute steps where Open-Meteo has them, else hourly. */

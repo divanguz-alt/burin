@@ -1,5 +1,7 @@
 package hr.divanguz.burin.data
 
+import hr.divanguz.burin.model.Kind
+
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDateTime
@@ -83,7 +85,7 @@ object OpenMeteo {
             time = now,
             temp = c.dbl("temperature_2m") ?: error("No temperature"),
             feels = c.dbl("apparent_temperature") ?: c.dbl("temperature_2m")!!,
-            code = c.int("weather_code") ?: 0,
+            code = Kind.measured(c.int("weather_code") ?: 0, c.dbl("precipitation"), c.dbl("temperature_2m")),
             isDay = (c.int("is_day") ?: 1) == 1,
             precip = c.dbl("precipitation") ?: 0.0,
             wind = c.dbl("wind_speed_10m") ?: 0.0,
@@ -112,7 +114,7 @@ object OpenMeteo {
                 temp = hTemp.getOrNull(i) ?: return@mapNotNull null,
                 precip = hPrecip.getOrNull(i) ?: 0.0,
                 pop = hPop.getOrNull(i),
-                code = hCode.getOrNull(i) ?: 0,
+                code = Kind.measured(hCode.getOrNull(i) ?: 0, hPrecip.getOrNull(i), hTemp.getOrNull(i)),
                 isDay = (hDay.getOrNull(i) ?: 1) == 1,
                 wind = hWind.getOrNull(i),
                 uv = hUv.getOrNull(i),
