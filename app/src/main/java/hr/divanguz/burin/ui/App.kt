@@ -61,13 +61,29 @@ fun BurinApp(vm: AppModel, onEnableLocation: () -> Unit) {
                     .imePadding()
                     .padding(horizontal = 22.dp),
             ) {
-                val fresh = report?.let { System.currentTimeMillis() - it.fetchedAt < 60 * 60_000L } ?: true
+                // Age of what's shown: plain under an hour, "staro" in the accent after it, red after
+                // two hours or when the last try failed (the old report stays on screen).
+                val now = vm.tick.let { System.currentTimeMillis() }
+                val age = report?.let { now - it.fetchedAt } ?: 0L
+                val failed = place?.let { vm.errors[it.key] } != null && place?.let { vm.loading[it.key] } != true
+                val stale = when {
+                    report == null -> Stale.NO
+                    failed || age >= 2 * 60 * 60_000L -> Stale.RED
+                    age >= 60 * 60_000L -> Stale.OLD
+                    else -> Stale.NO
+                }
                 Header(
                     name = place?.name ?: "Burin",
                     isHere = place?.here == true,
                     open = vm.panelOpen,
-                    stamp = report?.forecast?.current?.time?.let { stamp(it) + if (fresh) "" else " · staro" }.orEmpty(),
-                    stale = !fresh,
+                    stamp = report?.forecast?.current?.time?.let {
+                        stamp(it) + when {
+                            failed -> " · nije osvježeno"
+                            stale != Stale.NO -> " · staro"
+                            else -> ""
+                        }
+                    }.orEmpty(),
+                    stale = stale,
                     onToggle = {
                         if (vm.panelOpen && places.isEmpty()) return@Header
                         vm.panelOpen = !vm.panelOpen; vm.aboutOpen = false; vm.search("")

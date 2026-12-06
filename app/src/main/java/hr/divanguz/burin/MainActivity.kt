@@ -1,6 +1,8 @@
 package hr.divanguz.burin
 
 import android.Manifest
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -22,6 +24,7 @@ import hr.divanguz.burin.model.Palettes
 import hr.divanguz.burin.ui.AppModel
 import hr.divanguz.burin.ui.BurinApp
 import hr.divanguz.burin.ui.sceneOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -60,6 +63,18 @@ class MainActivity : ComponentActivity() {
                 motion.value = motionOn(this@MainActivity)
                 vm.refreshAll()
                 if (vm.locationOn && vm.hasLocationPermission() && !vm.locating) vm.onLocationPermission(true)
+                // While the app is on screen: fetch again when the network comes back, and every
+                // minute look whether a report has grown older than 10 minutes (no request otherwise).
+                val net = getSystemService(ConnectivityManager::class.java)
+                val back = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) { runOnUiThread { vm.retryFailed() } }
+                }
+                runCatching { net.registerDefaultNetworkCallback(back) }
+                try {
+                    while (true) { delay(60_000); vm.refreshAll(); vm.tick++ }
+                } finally {
+                    runCatching { net.unregisterNetworkCallback(back) }
+                }
             }
         }
     }

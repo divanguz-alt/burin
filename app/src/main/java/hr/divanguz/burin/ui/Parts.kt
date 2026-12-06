@@ -44,10 +44,13 @@ import androidx.compose.ui.unit.sp
 import hr.divanguz.burin.model.Words
 import java.time.LocalDateTime
 
+/** How old the data on screen is: fine, over an hour ("staro"), or over two hours / not refreshed (red). */
+enum class Stale { NO, OLD, RED }
+
 /** Place name (a button that opens the place list) on the left, data time on the right. */
 @Composable
 fun Header(
-    name: String, isHere: Boolean, open: Boolean, stamp: String, stale: Boolean, onToggle: () -> Unit,
+    name: String, isHere: Boolean, open: Boolean, stamp: String, stale: Stale, onToggle: () -> Unit,
     settingsOpen: Boolean, updateAvailable: Boolean, onSettings: () -> Unit,
 ) {
     val p = LocalPal.current
@@ -77,7 +80,8 @@ fun Header(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Crossfade(stamp, Modifier.padding(start = 12.dp), animationSpec = tween(400), label = "stamp") { st ->
-                Text(st, style = Type.of(13.sp, color = if (stale) p.accent else p.ink2), maxLines = 1)
+                val c = when (stale) { Stale.RED -> Signal.RED; Stale.OLD -> p.accent; Stale.NO -> p.ink2 }
+                Text(st, style = Type.of(13.sp, if (stale == Stale.RED) FontWeight.SemiBold else FontWeight.Normal, c), maxLines = 1)
             }
             Box(
                 Modifier

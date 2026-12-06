@@ -174,14 +174,28 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         cur?.let { c -> places.indexOfFirst { it.same(c) }.takeIf { it >= 0 }?.let { page = it } }
     }
 
+    /**
+     * A new report for [place] when the one on screen is older than [MAX_AGE_MS] (or [force]). A failed
+     * fetch is tried again a few times (the network is often not up yet right after the phone wakes);
+     * if it still fails the old report stays and [errors] says so, which the header shows in red.
+     */
     fun refresh(place: Place, force: Boolean = false) {
         val key = place.key
         if (loading[key] == true) return
+        val shown = reports[key]
+        if (!force && errors[key] == null && shown != null && shown.sourceKey == store.source.key &&
+            System.currentTimeMillis() - shown.fetchedAt < MAX_AGE_MS
+        ) return
         loading[key] = true
         viewModelScope.launch {
-            runCatching { store.report(place, if (force) 0 else 10 * 60_000L) }
-                .onSuccess { reports[key] = it; errors.remove(key) }
-                .onFailure { errors[key] = "Prognoza nije stigla" }
+            for ((i, wait) in RETRY_MS.withIndex()) {
+                delay(wait)
+                val got = runCatching { store.report(place, if (force) 0 else MAX_AGE_MS) }
+                if (got.isSuccess) {
+                    reports[key] = got.getOrThrow(); errors.remove(key); break
+                }
+                if (i == RETRY_MS.lastIndex) errors[key] = "Prognoza nije stigla"
+            }
             loading[key] = false
         }
     }
@@ -240,6 +254,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         places.forEach { refresh(it, force) }
     }
 
+    /** The network is back: try again the places whose last fetch failed or is old. */
+    fun retryFailed() = refreshAll()
+
+    /** Bumped every minute while the app is open, so the header's age colour follows the clock. */
+    var tick by mutableIntStateOf(0)
+
     fun search(q: String) {
         query = q
         searchJob?.cancel()
@@ -264,3 +284,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+/** A report older than this is fetched again whenever the app is looked at. */
+const val MAX_AGE_MS = 10 * 60_000L
+/** Waits before each try of one refresh: now, then again after 3, 10 and 30 seconds. */
+private val RETRY_MS = listOf(0L, 3_000L, 10_000L, 30_000L)
